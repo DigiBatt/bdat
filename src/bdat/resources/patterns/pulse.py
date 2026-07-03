@@ -79,7 +79,9 @@ class Pulse(EvalPattern):
         else:
             ccDuration = duration
         if self.minCurrent is None:
-            self.pulseStep = CCProperties(current=current, duration=ccDuration)
+            self.pulseStep: "SteplistPattern" = CCProperties(
+                current=current, duration=ccDuration
+            )
         else:
             self.pulseStep = And(
                 CCProperties(current=current, duration=ccDuration),
