@@ -29,9 +29,41 @@ class ChargeSpec(ABC):
 
 
 @dataclass
-class SeparateColumns(ChargeSpec):
+class SingleColumn(ChargeSpec):
+    """A single column that increases during charge steps and decreases during discharge steps"""
+
     chargeColumn: ColumnSpec
+    """Column that counts up during charge steps and counts down during discharge steps"""
+
+    def getChargeAh(self, df: pd.DataFrame) -> np.ndarray:
+        charge = np.diff(
+            df[self.chargeColumn.name].to_numpy(dtype=np.float64), prepend=0
+        )
+        charge[charge < 0] = 0
+        return self.chargeColumn.unit.convert(np.cumsum(charge), Unit.BASE)
+
+    def getDischargeAh(self, df: pd.DataFrame) -> np.ndarray:
+        discharge = -np.diff(
+            df[self.chargeColumn.name].to_numpy(dtype=np.float64), prepend=0
+        )
+        discharge[discharge < 0] = 0
+        return self.chargeColumn.unit.convert(np.cumsum(discharge), Unit.BASE)
+
+    def getDiffAh(self, df: pd.DataFrame) -> np.ndarray:
+        return self.getChargeAh(df) - self.getDischargeAh(df)
+
+    def getColumns(self) -> List[ColumnSpec | TimeColumnSpec]:
+        return [self.chargeColumn]
+
+
+@dataclass
+class SeparateColumns(ChargeSpec):
+    """Two columns, one that increases during charge steps and one that increases during discharge steps"""
+
+    chargeColumn: ColumnSpec
+    """Column that counts up the charge during charge steps and stays constant during other steps"""
     dischargeColumn: ColumnSpec
+    """Column that counts up the charge during discharge steps and stays constant during other steps"""
 
     def getChargeAh(self, df: pd.DataFrame) -> np.ndarray:
         charge = np.diff(
@@ -56,6 +88,8 @@ class SeparateColumns(ChargeSpec):
 
 @dataclass
 class Calculate(ChargeSpec):
+    """Calculate the charge counter from current and duration columns"""
+
     currentColumn: ColumnSpec
     durationColumn: TimeColumnSpec
 
@@ -92,10 +126,16 @@ class Calculate(ChargeSpec):
 
 @dataclass
 class FourColumns(ChargeSpec):
+    """Four columns, two that increase during charge/discharge steps, one that contains the net charge, and one that resets at the start of every step"""
+
     chargeColumn: ColumnSpec
+    """Column that counts up the charge during charge steps and stays constant during other steps"""
     dischargeColumn: ColumnSpec
+    """Column that counts up the charge during discharge steps and stays constant during other steps"""
     diffChargeColumn: ColumnSpec
+    """Column that counts up during charge steps and counts down during discharge steps"""
     stepChargeColumn: ColumnSpec
+    """Column that resets to zero at the start of every step and then counts up the charge"""
 
     def getChargeAh(self, df: pd.DataFrame) -> np.ndarray:
         charge = df[self.chargeColumn.name].to_numpy(dtype=np.float64)
