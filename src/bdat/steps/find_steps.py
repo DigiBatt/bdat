@@ -239,6 +239,13 @@ def find_steps(
                 )
                 if step2 is None:
                     break
+                if step2.rowStart >= step.rowEnd:
+                    # step2 starts beyond the current best step, i.e. in the
+                    # next regime (e.g. the long pause following a short
+                    # pulse). Replacing would swallow the current step's rows
+                    # entirely — a pulse with fewer samples than this
+                    # look-ahead window would vanish from the steplist.
+                    break
                 if step2.duration > step.duration:
                     step = step2
                 elif (

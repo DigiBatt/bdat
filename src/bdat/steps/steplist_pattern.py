@@ -64,6 +64,18 @@ class Series(SteplistPattern):
         subMatches = []
         for i in range(len(self.patterns)):
             if length + position >= len(steplist):
+                # End of the steplist: patterns that allow an empty match
+                # (Repeat with min 0, e.g. Optional) still succeed with a
+                # zero-length match; anything else fails the series. Without
+                # this, a series ending in Optional elements could never match
+                # at the end of the data, dropping e.g. the last cycle of a
+                # uniform-cycling block when the data ends exactly there.
+                p = self.patterns[i]
+                if isinstance(p, Repeat) and not p.min:
+                    subMatches.append(
+                        Match(position + length, position + length, 0, p, [], [])
+                    )
+                    continue
                 return None
             m = self.patterns[i].match_at_position(steplist, position + length)
             if m is not None:
@@ -194,6 +206,57 @@ class RepeatSteps(SteplistPattern):
             ]
         )
 
+    def __trim_trailing_optionals(
+        self, steplist: list[Step], matchA: Match, matchB: Match
+    ) -> Match | None:
+        """Return a copy of *matchB* with greedily matched trailing optional
+        submatches emptied so its shape can equal *matchA*'s, or None.
+
+        A repetition followed by a deviation (e.g. the last cycle of a uniform
+        block followed by a rest pause) can consume extra steps in a trailing
+        ``Optional`` slot that the first repetition left empty. Matching is
+        greedy without backtracking, so without this correction the whole final
+        repetition is rejected. Only trailing submatches may be emptied —
+        emptying a non-trailing one would leave a gap in the matched step
+        range. The mirrored case (the *first* repetition consumed an optional
+        step that a later one lacks) is not corrected.
+        """
+        if matchA.pattern is not matchB.pattern:
+            return None
+        if len(matchA.subMatches) != len(matchB.subMatches):
+            return None
+        subs = list(matchB.subMatches)
+        end = matchB.end
+        trimmed = False
+        for i in reversed(range(len(subs))):
+            subA, subB = matchA.subMatches[i], subs[i]
+            if subB.length == subA.length:
+                if subB.length > 0:
+                    # nothing before a kept non-empty submatch may be trimmed
+                    break
+                continue
+            if (
+                subA.length == 0
+                and subB.length > 0
+                and isinstance(subB.pattern, Repeat)
+                and not subB.pattern.min
+            ):
+                end -= subB.length
+                subs[i] = Match(subB.start, subB.start, 0, subB.pattern, [], [])
+                trimmed = True
+                continue
+            return None
+        if not trimmed or end <= matchB.start:
+            return None
+        return Match(
+            matchB.start,
+            end,
+            end - matchB.start,
+            matchB.pattern,
+            steplist[matchB.start : end],
+            subs,
+        )
+
     def match_at_position(self, steplist: list[Step], position: int) -> Match | None:
         matchLength = 0
         repeats = 0
@@ -205,7 +268,12 @@ class RepeatSteps(SteplistPattern):
                 break
             if firstMatch is not None:
                 if not self.__check_conditions(steplist, firstMatch, m):
-                    break
+                    trimmed = self.__trim_trailing_optionals(steplist, firstMatch, m)
+                    if trimmed is None or not self.__check_conditions(
+                        steplist, firstMatch, trimmed
+                    ):
+                        break
+                    m = trimmed
             else:
                 firstMatch = m
             matchLength += m.length
