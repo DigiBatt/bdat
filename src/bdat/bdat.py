@@ -1624,8 +1624,13 @@ def aging_data(
 def query(
     obj: Storage, collection: CollectionId, query: str, json_output: bool, id_only: bool
 ):
+    if query[0] == "@":
+        with open(query[1:], "r") as f:
+            queryDict: dict = json.load(f)
+    else:
+        queryDict = json.loads(query)
     res_ids: typing.List[typing.Any] = obj.query_ids(
-        collection, int, entities.Entity, json.loads(query)
+        collection, int, entities.Entity, queryDict
     )
     if id_only:
         if json_output:
