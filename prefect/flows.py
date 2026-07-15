@@ -26,6 +26,8 @@ def handle_errors(config, e: Exception):
     if isinstance(e, requests.HTTPError):
         if e.response.status_code == 400:
             signal_flow_result(config, status="no_result", statuscode=2)
+        elif e.response.status_code == 404:
+            signal_flow_result(config, status="error", statuscode=6)
         else:
             signal_flow_result(config, status="retry")
             raise e
