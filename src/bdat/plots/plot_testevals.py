@@ -25,23 +25,26 @@ def plot_testevals(
     if not isinstance(testeval, entities.patterns.TestEval):
         raise Exception("Invalid resource type")
 
-    dfEvals = pd.DataFrame.from_records(
-        [
-            {
-                "type": e.__class__.__name__,
-                "firstStep": e.firstStep,
-                "lastStep": e.lastStep,
-                "start": e.start,
-                "end": e.end,
-                "matchStart": e.matchStart,
-                "matchEnd": e.matchEnd,
-                "plotStart": e.matchStart if mark_whole_match else e.start,
-                "plotEnd": e.matchEnd if mark_whole_match else e.end,
-            }
-            for e in testeval.evals
-            if not isinstance(e, TestinfoEval)
-        ]
-    )
+    if testeval.plotdata is not None and "test" in testeval.plotdata:
+        dfEvals = pd.DataFrame.from_records(testeval.plotdata["evals"])
+    else:
+        dfEvals = pd.DataFrame.from_records(
+            [
+                {
+                    "type": e.__class__.__name__,
+                    "firstStep": e.firstStep,
+                    "lastStep": e.lastStep,
+                    "start": e.start,
+                    "end": e.end,
+                    "matchStart": e.matchStart,
+                    "matchEnd": e.matchEnd,
+                    "plotStart": e.matchStart if mark_whole_match else e.start,
+                    "plotEnd": e.matchEnd if mark_whole_match else e.end,
+                }
+                for e in testeval.evals
+                if not isinstance(e, TestinfoEval)
+            ]
+        )
     if timerange is not None:
         dfEvals = dfEvals[
             (dfEvals.start <= timerange[1]) & (dfEvals.end >= timerange[0])
@@ -49,10 +52,12 @@ def plot_testevals(
         dfEvals.loc[dfEvals.plotStart < timerange[0], "plotStart"] = timerange[0]
         dfEvals.loc[dfEvals.plotEnd > timerange[1], "plotEnd"] = timerange[1]
 
-    if testeval.steps.plotdata is None:
-        dfTest = plot_steps(storage, testeval.steps, df, None, timerange).data["test"]
-    else:
+    if testeval.plotdata is not None and "test" in testeval.plotdata:
+        dfTest = pd.DataFrame.from_records(testeval.plotdata["test"])
+    elif testeval.steps.plotdata is not None and "test" in testeval.steps.plotdata:
         dfTest = pd.DataFrame.from_records(testeval.steps.plotdata["test"])
+    else:
+        dfTest = plot_steps(storage, testeval.steps, df, None, timerange).data["test"]
 
     currentColor = "#f58518"
     voltageColor = "#4c78a8"

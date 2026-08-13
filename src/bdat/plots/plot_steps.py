@@ -32,64 +32,73 @@ def plot_steps(
     if not isinstance(steps, Steplist):
         raise Exception("Invalid resource type")
     test = steps.test
-    if df is None:
-        datafile = storage.get_file(test.res_id_or_raise())
-        if datafile is None:
-            raise Exception("Test has no data")
-        df = pd.read_parquet(datafile)
-    if dataspec is None:
-        dataspec = import_rules.get_dataspec(test, df)
-    duration = df[dataspec.durationColumn.name].to_numpy()
-    if not timeAxis:
-        duration = dataspec.durationColumn.timeFormat.toSeconds(duration)
-    if timerange is not None:
-        mask = (duration >= timerange[0]) & (duration <= timerange[1])
-        duration = duration[mask]
-        df = df[mask]
-    timeBins = pd.cut(duration, samples, labels=False)
-    columns = [
-        (dataspec.currentColumn, "current"),
-        (dataspec.voltageColumn, "voltage"),
-    ]
-    if dataspec.temperatureColumn:
-        columns.append((dataspec.temperatureColumn, "temperature"))
-    dfValues = df[[spec.name for spec, _ in columns]].copy()
-    dfValues["time"] = duration
-    dfValues = dfValues.groupby(timeBins).mean()
-    for spec, _ in columns:
-        dfValues[spec.name] = spec.unit.convert(
-            dfValues[spec.name].to_numpy(), Unit.BASE
-        )
-    dfValues.rename(
-        columns={spec.name: title for spec, title in columns},
-        inplace=True,
-    )
 
-    dfSteps = pd.DataFrame.from_records(
-        [
-            {
-                "step": s.stepId,
-                "steptype": s.get_type(),
-                "start": datetime.fromtimestamp(s.start) if timeAxis else s.start,
-                "end": datetime.fromtimestamp(s.end) if timeAxis else s.end,
-                "plotStart": datetime.fromtimestamp(s.start) if timeAxis else s.start,
-                "plotEnd": datetime.fromtimestamp(s.end) if timeAxis else s.end,
-                "duration": s.duration,
-                "charge": s.charge,
-                "startCurrent": s.getStartCurrent(),
-                "endCurrent": s.getEndCurrent(),
-                "startVoltage": s.getStartVoltage(),
-                "endVoltage": s.getEndVoltage(),
-            }
-            for s in steps
+    if steps.plotdata is not None and "test" in steps.plotdata:
+        dfValues = pd.DataFrame.from_records(steps.plotdata["test"])
+    else:
+        if df is None:
+            datafile = storage.get_file(test.res_id_or_raise())
+            if datafile is None:
+                raise Exception("Test has no data")
+            df = pd.read_parquet(datafile)
+        if dataspec is None:
+            dataspec = import_rules.get_dataspec(test, df)
+        duration = df[dataspec.durationColumn.name].to_numpy()
+        if not timeAxis:
+            duration = dataspec.durationColumn.timeFormat.toSeconds(duration)
+        if timerange is not None:
+            mask = (duration >= timerange[0]) & (duration <= timerange[1])
+            duration = duration[mask]
+            df = df[mask]
+        timeBins = pd.cut(duration, samples, labels=False)
+        columns = [
+            (dataspec.currentColumn, "current"),
+            (dataspec.voltageColumn, "voltage"),
         ]
-    )
-    if timerange is not None:
-        dfSteps = dfSteps[
-            (dfSteps.start <= timerange[1]) & (dfSteps.end >= timerange[0])
-        ]
-        dfSteps.loc[dfSteps.plotStart < timerange[0], "plotStart"] = timerange[0]
-        dfSteps.loc[dfSteps.plotEnd > timerange[1], "plotEnd"] = timerange[1]
+        if dataspec.temperatureColumn:
+            columns.append((dataspec.temperatureColumn, "temperature"))
+        dfValues = df[[spec.name for spec, _ in columns]].copy()
+        dfValues["time"] = duration
+        dfValues = dfValues.groupby(timeBins).mean()
+        for spec, _ in columns:
+            dfValues[spec.name] = spec.unit.convert(
+                dfValues[spec.name].to_numpy(), Unit.BASE
+            )
+        dfValues.rename(
+            columns={spec.name: title for spec, title in columns},
+            inplace=True,
+        )
+
+    if steps.plotdata is not None and "steps" in steps.plotdata:
+        dfSteps = pd.DataFrame.from_records(steps.plotdata["steps"])
+    else:
+        dfSteps = pd.DataFrame.from_records(
+            [
+                {
+                    "step": s.stepId,
+                    "steptype": s.get_type(),
+                    "start": datetime.fromtimestamp(s.start) if timeAxis else s.start,
+                    "end": datetime.fromtimestamp(s.end) if timeAxis else s.end,
+                    "plotStart": (
+                        datetime.fromtimestamp(s.start) if timeAxis else s.start
+                    ),
+                    "plotEnd": datetime.fromtimestamp(s.end) if timeAxis else s.end,
+                    "duration": s.duration,
+                    "charge": s.charge,
+                    "startCurrent": s.getStartCurrent(),
+                    "endCurrent": s.getEndCurrent(),
+                    "startVoltage": s.getStartVoltage(),
+                    "endVoltage": s.getEndVoltage(),
+                }
+                for s in steps
+            ]
+        )
+        if timerange is not None:
+            dfSteps = dfSteps[
+                (dfSteps.start <= timerange[1]) & (dfSteps.end >= timerange[0])
+            ]
+            dfSteps.loc[dfSteps.plotStart < timerange[0], "plotStart"] = timerange[0]
+            dfSteps.loc[dfSteps.plotEnd > timerange[1], "plotEnd"] = timerange[1]
 
     currentColor = "#f58518"
     voltageColor = "#4c78a8"
