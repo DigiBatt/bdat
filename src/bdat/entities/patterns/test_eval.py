@@ -7,7 +7,8 @@ from bdat.entities.cadi_templates import Cycling
 from bdat.entities.data_processing import DataProcessing
 from bdat.entities.steps.steplist import Steplist
 
-import altair as alt
+if typing.TYPE_CHECKING:
+    import altair as alt
 
 
 @identifier("bdat-testeval-{test.id}")
@@ -24,7 +25,7 @@ class TestEval(DataProcessing):
     evals: "typing.List[pattern_eval.PatternEval]"
     plotdata: typing.Dict[str, typing.List[typing.Dict]] | None = None
     previous: "TestEval | None" = None
-    plot: "alt.Chart | None" = None
+    plot: "alt.Chart | None" = None  # type: ignore
 
     def __iter__(self):
         return self.evals.__iter__()
