@@ -1,14 +1,12 @@
 import typing
 from dataclasses import dataclass
 
+import altair as alt
 import bdat.entities.patterns.pattern_eval as pattern_eval
 from bdat.database.storage.entity import Filetype, collections, file, identifier
 from bdat.entities.cadi_templates import Cycling
 from bdat.entities.data_processing import DataProcessing
 from bdat.entities.steps.steplist import Steplist
-
-if typing.TYPE_CHECKING:
-    import altair as alt
 
 
 @identifier("bdat-testeval-{test.id}")
