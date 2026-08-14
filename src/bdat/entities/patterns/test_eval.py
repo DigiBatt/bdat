@@ -7,10 +7,13 @@ from bdat.entities.cadi_templates import Cycling
 from bdat.entities.data_processing import DataProcessing
 from bdat.entities.steps.steplist import Steplist
 
+import altair as alt
+
 
 @identifier("bdat-testeval-{test.id}")
 @file("evals", "evals", Filetype.PICKLE)
 @file("plotdata", "plotdata_{key}", Filetype.JSON, explode=True)
+@file("plot", "plot", Filetype.JSON)
 @collections("steps")
 @dataclass
 class TestEval(DataProcessing):
@@ -21,6 +24,7 @@ class TestEval(DataProcessing):
     evals: "typing.List[pattern_eval.PatternEval]"
     plotdata: typing.Dict[str, typing.List[typing.Dict]] | None = None
     previous: "TestEval | None" = None
+    plot: "alt.Chart | None" = None
 
     def __iter__(self):
         return self.evals.__iter__()

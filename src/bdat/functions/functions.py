@@ -41,6 +41,7 @@ from bdat.patterns import eval_rules
 from bdat.plots.plot import plotfunctions
 from bdat.plots.plot_aging_data import plot_aging_data
 from bdat.plots.plot_celllife import plot_celllife
+from bdat.plots.plot_eis import plot_eis
 from bdat.plots.plot_steps import plot_steps
 from bdat.plots.plot_testevals import plot_testevals
 from bdat.resources.patterns import (
@@ -511,8 +512,7 @@ def __eis_patterns(
         steplist.continue_counters(0, 0, 0)
     elif len(steplist.steps) > 0:
         prevSteplist = previous.steps
-        if isinstance(prevSteplist, entities.Steplist):
-            prevSteplist.rebuild_counters_from_eval(previous)
+        prevSteplist.rebuild_counters_from_eval(previous)
         if steplist.steps[0].startTime is None:
             raise RuntimeError(
                 f"{test_id.to_str()}: Could not find matching step in previous steplist ({prevSteplist.res_id_or_raise().to_str()}) to continue counters"
@@ -528,7 +528,7 @@ def __eis_patterns(
                     or test.start is None
                 ):
                     raise RuntimeError(
-                        f"{test_id.to_str()}: Could not find matching step in previous steplist ({prevSteplist.res_id_or_raise().to_str()}) to continue counters"
+                        f"{test_id.to_str()}: Matching step in previous steplist ({prevSteplist.res_id_or_raise().to_str()}) is missing required attributes"
                     )
                 steplist.continue_from_counters(
                     step.chargeEnd,
@@ -576,8 +576,8 @@ def __eis_patterns(
     testeval = TestEval(
         f"test eval - {test.title}", test, steplist, testresult, previous=previous
     )
-    # plotdata = plot_testevals(storage, testeval)
-    # testeval.plotdata = plotdata.data
+    plotdata = plot_eis(storage, testeval)
+    testeval.plot = plotdata.plot
     return testeval
 
 

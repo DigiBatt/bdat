@@ -23,6 +23,7 @@ from prefect.blocks.system import Secret
 
 
 def handle_errors(config, e: Exception):
+    print(f"Error: {e}")
     if isinstance(e, requests.HTTPError):
         if e.response.status_code == 400:
             signal_flow_result(config, status="no_result", statuscode=2)
