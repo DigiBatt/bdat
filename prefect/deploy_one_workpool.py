@@ -18,7 +18,6 @@ prefect.deploy(
     flows.evalgroup.to_deployment("evalgroup"),
     flows.cell_life.to_deployment("celllife"),
     flows.aging_data.to_deployment("agingdata"),
-    flows.clops.to_deployment("clops"),
     work_pool_name="bdat",
     image=f"git.isea.rwth-aachen.de:5050/personal-projects/ess/eba/idap/bdat:{bdat.get_version()}-prefect",
     build=False,
