@@ -29,7 +29,27 @@ from bdat.tools.misc import make_range
 
 
 class UniformCycling(EvalPattern):
-    def __init__(self):
+    def __init__(
+        self,
+        pauseDurationTolerance: Tuple[float | None, float | None] = (0.02, None),
+    ):
+        """
+        Args:
+            pauseDurationTolerance: (rel_tol, abs_tol) passed to
+                ``math.isclose`` when comparing the upper/lower rest pause
+                duration between repetitions (see ``RepeatSteps``). The
+                default ``(0.02, None)`` (2% relative, no absolute slack) is
+                tight enough that a pause step programmed as a fixed
+                wall-clock timer (e.g. "PAUO 1 min") can fail to match its
+                own repeats: a couple of seconds of cycler-side timing/logging
+                jitter around a ~60s setpoint routinely exceeds a 2%/~1.2s
+                budget, which silently breaks ``RepeatSteps``' equal-shape
+                bootstrap and lets aging cycles fall through to whatever
+                other pattern (e.g. Captest) also matches a single cycle.
+                Pass e.g. ``(0.02, 5.0)`` to additionally tolerate a few
+                seconds of absolute jitter regardless of the pause's nominal
+                length.
+        """
         self.charge = CCProperties(current=(0.01, 1e9))
         self.upperCV = CVProperties()
         self.upperPause = PauseProperties()
@@ -38,6 +58,7 @@ class UniformCycling(EvalPattern):
         self.discharge = Or(self.ccDischarge, self.cpDischarge)
         self.lowerCV = CVProperties()
         self.lowerPause = PauseProperties()
+        self.pauseDurationTolerance = pauseDurationTolerance
 
     def pattern(self, species: BatterySpecies) -> SteplistPattern:
         return RepeatSteps(
@@ -60,7 +81,7 @@ class UniformCycling(EvalPattern):
                     },
                 ),
                 (self.upperCV, {"voltage": (None, 0.05)}),
-                (self.upperPause, {"duration": (0.02, None)}),
+                (self.upperPause, {"duration": self.pauseDurationTolerance}),
                 (
                     self.ccDischarge,
                     {
@@ -76,7 +97,7 @@ class UniformCycling(EvalPattern):
                     },
                 ),
                 (self.lowerCV, {"voltage": (None, 0.05)}),
-                (self.lowerPause, {"duration": (0.02, None)}),
+                (self.lowerPause, {"duration": self.pauseDurationTolerance}),
             ],
             min=2,
         )
