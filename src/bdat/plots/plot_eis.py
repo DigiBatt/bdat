@@ -4,11 +4,11 @@ from datetime import timezone
 import numpy as np
 import pandas as pd
 import pytz
-from mvl.storage.entity import Entity
-from mvl.storage.storage import Storage
 
 import altair as alt
 from bdat import entities
+from bdat.database.storage.entity import Entity
+from bdat.database.storage.storage import Storage
 from bdat.entities.patterns import EISEval
 from bdat.entities.plots import Plotdata
 from bdat.plots.plot import plot

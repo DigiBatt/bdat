@@ -100,6 +100,13 @@ class KadiCollection(Collection):
         return record["id"]
 
     def delete_one(self, document_id: IdType):
+        record = self.__request("GET", f"records/{document_id}", cache=True)
+        record["identifier"] = (
+            record["identifier"][:30]
+            + "-deleted-"
+            + str(int(datetime.now().timestamp()))
+        )
+        record = self.__request("PATCH", f"records/{document_id}", json=record)
         self.__request("DELETE", f"records/{document_id}", json_response=False)
         # self.__request("POST", f"records/{document_id}/purge", json_response=False)
 
@@ -218,7 +225,14 @@ class KadiCollection(Collection):
     @limits(calls=20, period=1)
     @limits(calls=4000, period=60)
     def __request(
-        self, method, endpoint, json_response=True, cache=False, *args, **kwargs
+        self,
+        method,
+        endpoint,
+        json_response=True,
+        cache=False,
+        retries=2,
+        *args,
+        **kwargs,
     ):
         # print(kwargs.get("json", {}))
         if cache and endpoint in self.cache:
@@ -235,23 +249,36 @@ class KadiCollection(Collection):
             # print(kwargs["data"])
         url = self.database.url + "/api/" + endpoint
         # print(f"{method.upper()} {url}")
-        r = self.database.seesion.request(
-            method,
-            url,
-            headers=headers,
-            *args,
-            **kwargs,
-        )
         try:
+            r = self.database.seesion.request(
+                method,
+                url,
+                headers=headers,
+                timeout=120,
+                *args,
+                **kwargs,
+            )
             r.raise_for_status()
         except requests.HTTPError as e:
             if e.response.status_code == 409:
-                raise DatabaseConflictException(r.json()["message"]["id"])
+                try:
+                    raise DatabaseConflictException(r.json()["message"]["id"])
+                except:
+                    raise e
             else:
                 print(r.text)
                 raise e
+        except requests.exceptions.ConnectionError as e:
+            print(f"ConnectionError for url {url}")
+            print(f"{retries} retries remaining")
+            if retries > 0:
+                return self.__request(
+                    method, endpoint, json_response, cache, retries - 1, *args, **kwargs
+                )
+            else:
+                raise e
         except Exception as e:
-            print(r.text)
+            print(f"Exception for url {url}")
             raise e
         if json_response:
             j = r.json()

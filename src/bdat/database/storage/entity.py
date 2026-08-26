@@ -91,9 +91,9 @@ class ExplodePlaceholder(
     __collection: "Collection"
     __resource_id: "abc_resource_id.ResourceId[abc_resource_id.IdType, abc_resource_id.ResourceType]"
     __file: "FileSpec"
-    __content = None
+    __content: typing.Optional[dict] = None
 
-    def __ensure_content(self):
+    def __ensure_content(self) -> dict:
         if self.__content is None:
             record_files = self.__collection.list_files(self.__resource_id.id)
             self.__content = {}
@@ -101,9 +101,10 @@ class ExplodePlaceholder(
                 basename = fname.split(".")[0]
                 parseresult = parse.parse(self.__file.filename, basename)
                 if parseresult is not None and "key" in parseresult:
-                    self.__content[parseresult["key"]] = json.load(
-                        self.__storage.get_file(self.__resource_id, fname)
-                    )
+                    file = self.__storage.get_file(self.__resource_id, fname)
+                    if file is not None:
+                        self.__content[parseresult["key"]] = json.load(file)
+        return self.__content
 
     def __get__(self, obj, objtype):
         self.__ensure_content()
@@ -120,6 +121,9 @@ class ExplodePlaceholder(
     def __len__(self):
         self.__ensure_content()
         return len(self.__content)
+
+    def __contains__(self, name: str):
+        return name in self.__ensure_content()
 
     def get_content(self):
         self.__ensure_content()
